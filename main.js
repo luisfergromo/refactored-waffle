@@ -94,6 +94,21 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('downloadBtn').addEventListener('click', downloadQR);
     document.getElementById('copyBtn').addEventListener('click', copyToClipboard);
 
+    const copyWaBtn = document.getElementById('copy-wa-link-btn');
+    if (copyWaBtn) {
+        copyWaBtn.addEventListener('click', async () => {
+            const input = document.getElementById('wa-link-input');
+            if (input && input.value) {
+                try {
+                    await navigator.clipboard.writeText(input.value);
+                    showToast("¡Enlace de WhatsApp copiado!");
+                } catch (err) {
+                    showToast("Error al copiar enlace.");
+                }
+            }
+        });
+    }
+
     // Cropper modal buttons
     document.getElementById('btn-close-cropper-x').addEventListener('click', closeCropperModal);
     document.getElementById('btn-close-cropper-cancel').addEventListener('click', closeCropperModal);
@@ -354,6 +369,11 @@ document.addEventListener('DOMContentLoaded', () => {
             cBtn.disabled = true;
             cBtn.className = "w-full bg-white border-2 border-gray-100 text-gray-400 font-bold py-3 px-4 rounded-xl transition-all flex justify-center items-center gap-2 cursor-not-allowed hover:bg-gray-50";
         }
+
+        const waLinkContainer = document.getElementById('wa-link-container');
+        if (waLinkContainer) {
+            waLinkContainer.classList.add('hidden');
+        }
     }
 
     // =============================================
@@ -398,6 +418,16 @@ document.addEventListener('DOMContentLoaded', () => {
     async function generateQR() {
         const textData = getQRText();
         if (!textData) return;
+
+        // Mostrar enlace de WhatsApp si estamos en la pestaña wa
+        const waLinkContainer = document.getElementById('wa-link-container');
+        const waLinkInput = document.getElementById('wa-link-input');
+        if (activeTab === 'wa') {
+            if (waLinkInput) waLinkInput.value = textData;
+            if (waLinkContainer) waLinkContainer.classList.remove('hidden');
+        } else {
+            if (waLinkContainer) waLinkContainer.classList.add('hidden');
+        }
 
         const colorDark = document.getElementById('colorDark').value;
         const colorLight = document.getElementById('colorLight').value;
