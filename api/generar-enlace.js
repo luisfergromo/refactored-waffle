@@ -17,7 +17,7 @@
 // Tiempo máximo de espera para la respuesta de YOURLS (ms)
 const YOURLS_TIMEOUT_MS = 10_000;
 
-export default async function handler(req, res) {
+module.exports = async function handler(req, res) {
   // ─── 1. Sólo aceptamos POST ──────────────────────────────────
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Método no permitido. Usa POST.' });
