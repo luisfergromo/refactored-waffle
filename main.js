@@ -10,6 +10,7 @@
 import QRCodeStyling from 'qr-code-styling';
 import Cropper from 'cropperjs';
 import 'cropperjs/dist/cropper.min.css';
+import { obtenerEnlaceCorto } from './yourls-service.js';
 
 document.addEventListener('DOMContentLoaded', () => {
     // --- STATE ---
@@ -17,6 +18,7 @@ document.addEventListener('DOMContentLoaded', () => {
     let finalLogoDataUrl = null;
     let autoUpdateTimeout = null;
     let activeTab = 'url';
+    let activeShortUrl = null; // URL corta activa (null = usar la original)
 
     // =============================================
     //  TAB MANAGEMENT
@@ -94,6 +96,26 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('downloadBtn').addEventListener('click', downloadQR);
     document.getElementById('copyBtn').addEventListener('click', copyToClipboard);
 
+    // YOURLS shortener buttons
+    document.getElementById('btn-shorten-url').addEventListener('click', handleShortenUrl);
+    document.getElementById('btn-clear-short-url').addEventListener('click', clearShortUrl);
+    document.getElementById('btn-copy-short-url').addEventListener('click', async () => {
+        const input = document.getElementById('short-url-input');
+        if (input && input.value) {
+            try {
+                await navigator.clipboard.writeText(input.value);
+                showToast('¡Enlace corto copiado!');
+            } catch (err) {
+                showToast('Error al copiar enlace.');
+            }
+        }
+    });
+
+    // Reset short URL when user changes the original URL input
+    document.getElementById('input-url').addEventListener('input', () => {
+        if (activeShortUrl) clearShortUrl();
+    });
+
     const copyWaBtn = document.getElementById('copy-wa-link-btn');
     if (copyWaBtn) {
         copyWaBtn.addEventListener('click', async () => {
@@ -162,6 +184,8 @@ document.addEventListener('DOMContentLoaded', () => {
     // =============================================
     function getQRText() {
         if (activeTab === 'url') {
+            // Si hay una URL corta activa, usarla en lugar de la original
+            if (activeShortUrl) return activeShortUrl;
             return document.getElementById('input-url').value.trim();
         }
         else if (activeTab === 'wifi') {
@@ -342,6 +366,69 @@ document.addEventListener('DOMContentLoaded', () => {
             if (getQRText().length > 0) generateQR();
             else resetPreview();
         }, 300);
+    }
+
+    // =============================================
+    //  YOURLS SHORTENER HANDLERS
+    // =============================================
+    async function handleShortenUrl() {
+        const urlInput = document.getElementById('input-url');
+        const urlLarga = urlInput.value.trim();
+
+        if (!urlLarga) {
+            showToast('Escribe una URL primero.');
+            return;
+        }
+
+        // Validar que sea una URL válida
+        try { new URL(urlLarga); } catch {
+            showToast('Ingresa una URL válida (ej. https://ejemplo.com).');
+            return;
+        }
+
+        // UI: estado de carga
+        const btn = document.getElementById('btn-shorten-url');
+        const iconDefault = document.getElementById('shorten-icon-default');
+        const iconLoading = document.getElementById('shorten-icon-loading');
+        const btnText = document.getElementById('shorten-btn-text');
+
+        btn.disabled = true;
+        iconDefault.classList.add('hidden');
+        iconLoading.classList.remove('hidden');
+        btnText.textContent = 'Acortando...';
+
+        // Llamada al proxy YOURLS
+        const resultado = await obtenerEnlaceCorto(urlLarga);
+
+        // UI: restaurar botón
+        btn.disabled = false;
+        iconDefault.classList.remove('hidden');
+        iconLoading.classList.add('hidden');
+        btnText.textContent = 'Acortar con ite.so';
+
+        if (resultado.ok) {
+            // Guardar URL corta en el estado y mostrar resultado
+            activeShortUrl = resultado.shortUrl;
+
+            document.getElementById('short-url-input').value = resultado.shortUrl;
+            document.getElementById('short-url-container').classList.remove('hidden');
+            document.getElementById('btn-clear-short-url').classList.remove('hidden');
+
+            showToast('¡Enlace acortado con éxito!');
+            triggerUpdate(); // Regenerar QR con la URL corta
+        } else {
+            showToast(resultado.error);
+        }
+    }
+
+    function clearShortUrl() {
+        activeShortUrl = null;
+
+        document.getElementById('short-url-input').value = '';
+        document.getElementById('short-url-container').classList.add('hidden');
+        document.getElementById('btn-clear-short-url').classList.add('hidden');
+
+        triggerUpdate(); // Regenerar QR con la URL original
     }
 
     function showToast(message) {
