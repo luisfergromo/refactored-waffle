@@ -42,6 +42,16 @@ document.addEventListener('DOMContentLoaded', () => {
         const activePane = document.getElementById(`tab-${tabId}`);
         if (activePane) activePane.classList.add('active');
 
+        // Mostrar el acortador solo en tabs que generan URLs (url, wa)
+        const shortenerSection = document.getElementById('shortener-section');
+        if (shortenerSection) {
+            const showShortener = (tabId === 'url' || tabId === 'wa');
+            shortenerSection.classList.toggle('hidden', !showShortener);
+        }
+
+        // Limpiar enlace corto al cambiar de tab
+        if (activeShortUrl) clearShortUrl();
+
         triggerUpdate();
     }
 
@@ -111,9 +121,12 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 
-    // Reset short URL when user changes the original URL input
-    document.getElementById('input-url').addEventListener('input', () => {
-        if (activeShortUrl) clearShortUrl();
+    // Reset short URL when user changes any data input
+    ['input-url', 'wa-phone', 'wa-msg'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.addEventListener('input', () => {
+            if (activeShortUrl) clearShortUrl();
+        });
     });
 
     const copyWaBtn = document.getElementById('copy-wa-link-btn');
@@ -183,9 +196,12 @@ document.addEventListener('DOMContentLoaded', () => {
     //  DATA EXTRACTION (Multi-format)
     // =============================================
     function getQRText() {
+        // Si hay URL corta activa (tabs url o wa), usarla directamente
+        if (activeShortUrl && (activeTab === 'url' || activeTab === 'wa')) {
+            return activeShortUrl;
+        }
+
         if (activeTab === 'url') {
-            // Si hay una URL corta activa, usarla en lugar de la original
-            if (activeShortUrl) return activeShortUrl;
             return document.getElementById('input-url').value.trim();
         }
         else if (activeTab === 'wifi') {
@@ -371,18 +387,30 @@ document.addEventListener('DOMContentLoaded', () => {
     // =============================================
     //  YOURLS SHORTENER HANDLERS
     // =============================================
+    // Obtiene la URL cruda del tab activo (sin aplicar shortUrl)
+    function getRawUrl() {
+        if (activeTab === 'url') {
+            return document.getElementById('input-url').value.trim();
+        } else if (activeTab === 'wa') {
+            const phone = document.getElementById('wa-phone').value.replace(/[^0-9+]/g, '');
+            const msg = document.getElementById('wa-msg').value;
+            if (!phone) return '';
+            return `https://wa.me/${phone}?text=${encodeURIComponent(msg)}`;
+        }
+        return '';
+    }
+
     async function handleShortenUrl() {
-        const urlInput = document.getElementById('input-url');
-        const urlLarga = urlInput.value.trim();
+        const urlLarga = getRawUrl();
 
         if (!urlLarga) {
-            showToast('Escribe una URL primero.');
+            showToast('Ingresa datos primero para poder acortar.');
             return;
         }
 
         // Validar que sea una URL válida
         try { new URL(urlLarga); } catch {
-            showToast('Ingresa una URL válida (ej. https://ejemplo.com).');
+            showToast('El contenido actual no es una URL acortable.');
             return;
         }
 
